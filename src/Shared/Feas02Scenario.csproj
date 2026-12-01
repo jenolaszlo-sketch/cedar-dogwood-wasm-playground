@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FEAS02 shared scenario: consumed by both the Blazor WASM app (browser) and the
+       win-x64 console (native comparison) so both execute identical code through the
+       experimental managed libraries. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Feas02Scenario</AssemblyName>
+    <RootNamespace>Feas02</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\managed\CedarSharp\CedarSharp.csproj" />
+    <ProjectReference Include="..\managed\DogwoodSharp\DogwoodSharp.csproj" />
+    <ProjectReference Include="..\managed\DogwoodSharp.CedarSharp\DogwoodSharp.CedarSharp.csproj" />
+  </ItemGroup>
+</Project>

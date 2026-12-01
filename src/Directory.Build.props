@@ -1,0 +1,11 @@
+<Project>
+  <!-- FEAS02 experimental copies: self-contained (no central package management, no lock
+       files, no packaging). Canonical repositories are untouched. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

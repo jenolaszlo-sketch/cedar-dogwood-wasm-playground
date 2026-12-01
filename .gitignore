@@ -1,0 +1,20 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+out/
+
+# Local build configuration (machine-specific tool paths; see docs/build.md)
+local.build.props
+*.user
+
+# IDE
+.vs/
+.idea/
+*.suo
+
+# Verification scratch
+verify-tmp/
+node_modules/
