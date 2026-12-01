@@ -1,0 +1,11 @@
+url: http://127.0.0.1:5298/cedar?example=allow-with-errors
+button: Authorize
+
+ALLOW (WITH ERRORS)
+decision: Allow · 38 ms
+
+Determining policies: policy0
+
+This is an allow with evaluation errors: the decision is Allow, but at least one policy reported an error while evaluating. It is not a clean allow.
+
+policy policy1: record does not have the attribute `missing`

@@ -1,0 +1,31 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <header class="topbar">
+        <div class="brand">
+            <a href="./">Cedar<span class="brand-slash">/</span>Dogwood Authorization Playground</a>
+        </div>
+        <nav class="nav" aria-label="Primary">
+            <NavLink class="nav-link" href="./" Match="NavLinkMatch.All">Overview</NavLink>
+            <NavLink class="nav-link" href="./cedar">Cedar</NavLink>
+            <NavLink class="nav-link" href="./dogwood">Dogwood</NavLink>
+            <NavLink class="nav-link" href="./compare">Compare</NavLink>
+        </nav>
+    </header>
+
+    <main class="content">
+        @Body
+    </main>
+
+    <footer class="footer">
+        <span>
+            Experimental technical demonstration. All policy evaluation runs locally in your
+            browser &mdash; nothing is sent to a server.
+        </span>
+        <span class="muted">
+            Not affiliated with or endorsed by the upstream Cedar or Dogwood projects.
+            Sources: <a href="https://github.com/jenolaszlo-sketch/cedar-sharp">CedarSharp</a> and
+            <a href="https://github.com/jenolaszlo-sketch/dogwood-sharp">DogwoodSharp</a>.
+        </span>
+    </footer>
+</div>

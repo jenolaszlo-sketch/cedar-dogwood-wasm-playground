@@ -1,0 +1,29 @@
+<Project>
+
+  <!-- Shared build defaults for the Cedar/Dogwood WASM playground.
+       Nothing here is machine-specific. Override with -p:Name=value or a gitignored
+       local.build.props next to this file (see docs/build.md). -->
+
+  <Import Project="$(MSBuildThisFileDirectory)local.build.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)local.build.props')" />
+
+  <PropertyGroup>
+    <!-- Rust static libraries for wasm32-unknown-emscripten, built by the pinned toolchains
+         (cedar-native: Rust 1.94.0, dogwood-native: Rust 1.99.1). They are build products and
+         are intentionally not committed; see docs/build.md for their identities and the exact
+         reproduction commands. Default location: a gitignored native-libs/ directory. -->
+    <CedarNativeStaticLib Condition="'$(CedarNativeStaticLib)' == ''">$(MSBuildThisFileDirectory)native-libs\libcedarsharp_native.a</CedarNativeStaticLib>
+    <DogwoodNativeStaticLib Condition="'$(DogwoodNativeStaticLib)' == ''">$(MSBuildThisFileDirectory)native-libs\libdogwoodsharp_bridge.a</DogwoodNativeStaticLib>
+
+    <!-- Optional: a locally patched Emscripten SDK tools directory (wasm-opt / emscripten flag
+         mismatch workaround). Leave empty to use the SDK-provided Emscripten. -->
+    <_CedarDogwoodEmsdkTools Condition="'$(_CedarDogwoodEmsdkTools)' == ''">$(CEDAR_DOGWOOD_EMSDK_TOOLS)</_CedarDogwoodEmsdkTools>
+    <EmscriptenSdkToolsPath Condition="'$(EmscriptenSdkToolsPath)' == '' and '$(_CedarDogwoodEmsdkTools)' != ''">$(_CedarDogwoodEmsdkTools)</EmscriptenSdkToolsPath>
+
+    <!-- Optional: pinned win-x64 native assets used only by the native comparison runner
+         (verification/native). The CedarSharp native library path comes from the
+         CEDARSHARP_NATIVE_PATH environment variable at run time. -->
+    <DogwoodNativeAssetDir Condition="'$(DogwoodNativeAssetDir)' == ''">$(DOGWOOD_NATIVE_ASSET_DIR)</DogwoodNativeAssetDir>
+  </PropertyGroup>
+
+</Project>

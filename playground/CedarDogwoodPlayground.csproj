@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!-- The Cedar/Dogwood authorization playground: one standalone Blazor WebAssembly app.
+       Both Rust native bridges (libcedarsharp_native, libdogwoodsharp_bridge) are statically
+       linked into the browser runtime; all authorization evaluation runs locally in the
+       browser. There is no server project, no backend, no API keys and no database. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>CedarDogwoodPlayground</RootNamespace>
+    <AssemblyName>CedarDogwoodPlayground</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <WasmBuildNative>true</WasmBuildNative>
+    <!-- Optional local Emscripten tools override (wasm-opt / emscripten version mismatch
+         workaround). The workload pack sets EmscriptenSdkToolsPath to its own tools before the
+         project body, so this assignment deliberately overrides it whenever the local override
+         is configured. Passes through from Directory.Build.props (CEDAR_DOGWOOD_EMSDK_TOOLS).
+         See docs/build.md. -->
+    <EmscriptenSdkToolsPath Condition="'$(_CedarDogwoodEmsdkTools)' != ''">$(_CedarDogwoodEmsdkTools)</EmscriptenSdkToolsPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Shared\Feas02Scenario.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- rhai (Dogwood dependency) emits i64.trunc_sat_*; the .NET 10 wasm-opt pass needs this flag -->
+    <WasmOptConfigurationFlags Include="--enable-nontrapping-float-to-int" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Rust static libraries, each built by its own pinned toolchain (cedar 1.94.0,
+         dogwood 1.99.1), wasm32-unknown-emscripten, lockfile enforced. Paths come from
+         Directory.Build.props (see docs/build.md). Library names equal the .a file stems. -->
+    <NativeFileReference Include="$(CedarNativeStaticLib)" />
+    <NativeFileReference Include="$(DogwoodNativeStaticLib)" />
+    <EmccExportedFunction Include="_dogwoodsharp_abi_version" />
+    <EmccExportedFunction Include="_dogwoodsharp_call_v1" />
+    <EmccExportedFunction Include="_dogwoodsharp_free_v1" />
+    <EmccExportedFunction Include="_cedarsharp_abi_version" />
+    <EmccExportedFunction Include="_cedarsharp_call_v1" />
+    <EmccExportedFunction Include="_cedarsharp_free_v1" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+url: http://127.0.0.1:5298/cedar?example=hierarchy
+button: Authorize
+
+ALLOW
+decision: Allow · 35 ms
+
+Determining policies: policy0
+
+Clean allow: the request is allowed and no policy reported errors.

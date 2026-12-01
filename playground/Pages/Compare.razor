@@ -1,0 +1,217 @@
+@page "/compare"
+@inject PlaygroundEngine Engine
+
+<PageTitle>Compare Dogwood and Cedar</PageTitle>
+
+<h1>Compare Dogwood and Cedar</h1>
+<p class="lede">
+    Lower a Dogwood policy set to Cedar, evaluate the same request through the DogwoodSharp.CedarSharp
+    adapter and directly against the lowered Cedar, then compare. Agreement here is demonstrated for
+    <em>this example</em>; it is not a claim of general language equivalence.
+</p>
+
+<fieldset class="panel">
+    <legend>Example</legend>
+    <div class="row">
+        <label for="example">Load a prepared scenario</label>
+        <select id="example" @bind="selectedExampleId">
+            @foreach (var example in PlaygroundExample.All.Where(e => e.Mode == PlaygroundMode.Compare))
+            {
+                <option value="@example.Id">@example.Title</option>
+            }
+        </select>
+        <button class="button primary" @onclick="LoadExample">Load example</button>
+    </div>
+    @if (currentExample is { } ex)
+    {
+        <p class="muted">@ex.Explanation</p>
+        <p class="expected">Expected: @ex.ExpectedOutcome</p>
+    }
+</fieldset>
+
+@if (!Engine.IsReady && Engine.InitializationError is null)
+{
+    <div class="panel"><p class="muted"><span class="spinner" aria-hidden="true"></span> Initializing the WebAssembly engines&hellip;</p></div>
+}
+else if (Engine.InitializationError is not null)
+{
+    <div class="result error"><strong>Initialization failed.</strong><p>@Engine.InitializationError</p></div>
+}
+else
+{
+    <div class="split">
+        <section class="panel">
+            <h2>Inputs</h2>
+
+            <label for="source">Dogwood source</label>
+            <textarea id="source" class="code" rows="8" spellcheck="false" @bind="source"></textarea>
+
+            <label for="schema">Dogwood schema</label>
+            <textarea id="schema" class="code" rows="8" spellcheck="false" @bind="dogwoodSchema"></textarea>
+
+            <label for="entities">Entities (JSON array, optional)</label>
+            <textarea id="entities" class="code" rows="6" spellcheck="false" @bind="entities"></textarea>
+
+            <div class="grid2">
+                <div>
+                    <label for="principal">Principal</label>
+                    <div class="uid-row">
+                        <input id="principal" @bind="principalType" placeholder="Type" aria-label="Principal type" />
+                        <span class="uid-sep">::</span>
+                        <input @bind="principalId" placeholder="Id" aria-label="Principal id" />
+                    </div>
+                </div>
+                <div>
+                    <label for="action">Action</label>
+                    <div class="uid-row">
+                        <input id="action" @bind="actionType" placeholder="Type" aria-label="Action type" />
+                        <span class="uid-sep">::</span>
+                        <input @bind="actionId" placeholder="Id" aria-label="Action id" />
+                    </div>
+                </div>
+                <div>
+                    <label for="resource">Resource</label>
+                    <div class="uid-row">
+                        <input id="resource" @bind="resourceType" placeholder="Type" aria-label="Resource type" />
+                        <span class="uid-sep">::</span>
+                        <input @bind="resourceId" placeholder="Id" aria-label="Resource id" />
+                    </div>
+                </div>
+                <div>
+                    <label for="context">Context (JSON record)</label>
+                    <textarea id="context" class="code" rows="4" spellcheck="false" @bind="context"></textarea>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button class="button primary" disabled="@busy" @onclick="RunCompare">Evaluate both</button>
+            </div>
+            @if (busy)
+            {
+                <p class="muted"><span class="spinner" aria-hidden="true"></span> Lowering and evaluating&hellip;</p>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>Comparison</h2>
+            @if (compareRun is { } run)
+            {
+                <div class="result @(run.Agreement ? "ok" : "warn")">
+                    <div class="result-head">
+                        <span class="badge @(run.Agreement ? "ok" : "warn")">@(run.Agreement ? "AGREE" : "DISAGREE")</span>
+                        <span class="muted">@run.ElapsedMs ms</span>
+                    </div>
+                    <table class="compare-table">
+                        <tbody>
+                            <tr>
+                                <th scope="row">Dogwood lowered to Cedar, evaluated through the adapter</th>
+                                <td>@run.AdapterVerdict</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Dogwood lowered to Cedar, evaluated directly in Cedar</th>
+                                <td>@run.CedarVerdict</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="small">
+                        @(run.Agreement
+                            ? "Both paths produced the same authorization outcome for this example. This demonstrates agreement for this specific example only."
+                            : "The two paths did not produce the same outcome. The difference is reported rather than hidden; it is a property of this example, not a general statement about the two languages.")
+                    </p>
+                </div>
+
+                <div class="output">
+                    <div class="output-head">
+                        <h3>Lowered Cedar policy text</h3>
+                        <button class="button small" @onclick="() => Copy(run.LoweredCedarPolicyText)">Copy</button>
+                    </div>
+                    <pre class="code-block"><code>@run.LoweredCedarPolicyText</code></pre>
+                </div>
+
+                <div class="output">
+                    <h3>Detail</h3>
+                    <p><strong>Adapter:</strong> <code>@run.AdapterDetail</code></p>
+                    <p><strong>Direct Cedar:</strong> <code>@run.CedarDetail</code></p>
+                </div>
+
+                @foreach (var diagnostic in run.Diagnostics)
+                {
+                    <p class="diag">@diagnostic</p>
+                }
+            }
+            else
+            {
+                <p class="muted">No comparison has run yet.</p>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "example")] public string? ExampleId { get; set; }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private PlaygroundExample? currentExample;
+    private string selectedExampleId = "fail-closed";
+    private bool busy;
+
+    private string source = PlaygroundExample.ById("fail-closed").DogwoodSource;
+    private string dogwoodSchema = PlaygroundExample.ById("fail-closed").DogwoodSchema;
+    private string entities = PlaygroundExample.ById("fail-closed").Entities;
+    private string principalType = PlaygroundExample.ById("fail-closed").PrincipalType;
+    private string principalId = PlaygroundExample.ById("fail-closed").PrincipalId;
+    private string actionType = PlaygroundExample.ById("fail-closed").ActionType;
+    private string actionId = PlaygroundExample.ById("fail-closed").ActionId;
+    private string resourceType = PlaygroundExample.ById("fail-closed").ResourceType;
+    private string resourceId = PlaygroundExample.ById("fail-closed").ResourceId;
+    private string context = PlaygroundExample.ById("fail-closed").Context;
+
+    private PlaygroundEngine.CompareResult? compareRun;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Engine.InitializeAsync();
+        if (!string.IsNullOrEmpty(ExampleId) && PlaygroundExample.All.Any(e => e.Id == ExampleId))
+        {
+            selectedExampleId = ExampleId;
+            LoadExample();
+        }
+    }
+
+    private void LoadExample()
+    {
+        var example = PlaygroundExample.All.FirstOrDefault(e => e.Id == selectedExampleId);
+        if (example is null) return;
+        currentExample = example;
+        source = example.DogwoodSource;
+        dogwoodSchema = example.DogwoodSchema;
+        entities = example.Entities;
+        principalType = example.PrincipalType;
+        principalId = example.PrincipalId;
+        actionType = example.ActionType;
+        actionId = example.ActionId;
+        resourceType = example.ResourceType;
+        resourceId = example.ResourceId;
+        context = example.Context;
+        compareRun = null;
+    }
+
+    private async Task RunCompare()
+    {
+        busy = true;
+        StateHasChanged();
+        await Task.Yield();
+        compareRun = Engine.Compare(source, dogwoodSchema, context, entities,
+            principalType, principalId, actionType, actionId, resourceType, resourceId);
+        busy = false;
+    }
+
+    private async Task Copy(string text)
+    {
+        if (!string.IsNullOrEmpty(text))
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        }
+    }
+}

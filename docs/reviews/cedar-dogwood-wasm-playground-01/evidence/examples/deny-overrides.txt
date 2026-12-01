@@ -1,0 +1,7 @@
+url: http://127.0.0.1:5298/cedar?example=deny-overrides
+button: Authorize
+
+DENY
+decision: Deny · 35 ms
+
+Determining policies: policy1

@@ -1,0 +1,9 @@
+url: http://127.0.0.1:5298/cedar?example=roles
+button: Authorize
+
+ALLOW
+decision: Allow · 34 ms
+
+Determining policies: policy0
+
+Clean allow: the request is allowed and no policy reported errors.

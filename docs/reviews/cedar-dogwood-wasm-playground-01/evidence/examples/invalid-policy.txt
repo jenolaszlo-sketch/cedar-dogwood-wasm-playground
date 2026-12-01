@@ -1,0 +1,9 @@
+url: http://127.0.0.1:5298/cedar?example=invalid-policy
+button: Check policies
+
+OPERATION FAILED
+18 ms
+
+1 diagnostic(s).
+
+failed to parse policies from string: unexpected token `}`

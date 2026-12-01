@@ -1,0 +1,229 @@
+@page "/dogwood"
+@inject PlaygroundEngine Engine
+
+<PageTitle>Dogwood mode</PageTitle>
+
+<h1>Dogwood mode</h1>
+<p class="lede">
+    Parse, validate and lower schema-carrying Dogwood policy source, then evaluate the lowered
+    bundle through the DogwoodSharp.CedarSharp adapter. Generated Cedar is shown verbatim.
+</p>
+
+<fieldset class="panel">
+    <legend>Example</legend>
+    <div class="row">
+        <label for="example">Load a prepared scenario</label>
+        <select id="example" @bind="selectedExampleId">
+            @foreach (var example in PlaygroundExample.All.Where(e => e.Mode == PlaygroundMode.Dogwood))
+            {
+                <option value="@example.Id">@example.Title</option>
+            }
+        </select>
+        <button class="button primary" @onclick="LoadExample">Load example</button>
+    </div>
+    @if (currentExample is { } ex)
+    {
+        <p class="muted">@ex.Explanation</p>
+        <p class="expected">Expected: @ex.ExpectedOutcome</p>
+    }
+</fieldset>
+
+@if (!Engine.IsReady && Engine.InitializationError is null)
+{
+    <div class="panel"><p class="muted"><span class="spinner" aria-hidden="true"></span> Initializing the WebAssembly engines&hellip;</p></div>
+}
+else if (Engine.InitializationError is not null)
+{
+    <div class="result error"><strong>Initialization failed.</strong><p>@Engine.InitializationError</p></div>
+}
+else
+{
+    <div class="split">
+        <section class="panel">
+            <h2>Inputs</h2>
+
+            <label for="source">Dogwood source</label>
+            <textarea id="source" class="code" rows="10" spellcheck="false" @bind="source"></textarea>
+
+            <label for="schema">Dogwood schema</label>
+            <textarea id="schema" class="code" rows="10" spellcheck="false" @bind="dogwoodSchema"></textarea>
+
+            <div class="actions">
+                <button class="button" disabled="@busy" @onclick="RunParse">Parse</button>
+                <button class="button" disabled="@busy" @onclick="RunValidate">Validate</button>
+                <button class="button primary" disabled="@busy" @onclick="RunLower">Lower to Cedar</button>
+            </div>
+            @if (busy)
+            {
+                <p class="muted"><span class="spinner" aria-hidden="true"></span> Running&hellip;</p>
+            }
+            <p class="muted small">
+                Parsing, validation and lowering run in the browser. Evaluation of the lowered bundle
+                runs on the compare page, where the adapter result and the direct Cedar result are
+                shown side by side.
+            </p>
+        </section>
+
+        <section class="panel">
+            <h2>Result</h2>
+            @if (parseRun is { } parse)
+            {
+                <div class="result @StatusClass(parse.Status)">
+                    <div class="result-head">
+                        <span class="badge @StatusClass(parse.Status)">@parse.Status.ToUpperInvariant()</span>
+                        <span class="muted">@(parse.PolicyCount?.ToString() ?? "0") policies &middot; @parse.ElapsedMs ms</span>
+                    </div>
+                    @foreach (var diagnostic in parse.Diagnostics)
+                    {
+                        <p class="diag">@diagnostic</p>
+                    }
+                    @if (parse.Diagnostics.Count == 0)
+                    {
+                        <p class="ok">No diagnostics.</p>
+                    }
+                </div>
+            }
+            @if (validateRun is { } validate)
+            {
+                <div class="result @(validate.ValidationPassed ? "ok" : "warn")">
+                    <div class="result-head">
+                        <span class="badge @(validate.ValidationPassed ? "ok" : "warn")">@(validate.ValidationPassed ? "VALIDATION PASSED" : "VALIDATION FAILED")</span>
+                        <span class="muted">@validate.RuleCount rules &middot; self-contained Cedar: @validate.SelfContainedCedar &middot; @validate.ElapsedMs ms</span>
+                    </div>
+                    @foreach (var finding in validate.Findings)
+                    {
+                        <p class="diag">@finding</p>
+                    }
+                    @if (validate.Findings.Count == 0)
+                    {
+                        <p class="ok">No findings.</p>
+                    }
+                </div>
+            }
+            @if (lowerRun is { } lower)
+            {
+                <div class="result @StatusClass(lower.Status)">
+                    <div class="result-head">
+                        <span class="badge @StatusClass(lower.Status)">@lower.Status.ToUpperInvariant()</span>
+                        <span class="muted">@lower.RuleCount rules &middot; @lower.ElapsedMs ms</span>
+                    </div>
+                    @if (lower.Rules.Count > 0)
+                    {
+                        <p>Rules: <code>@string.Join(" ", lower.Rules)</code></p>
+                    }
+                    <div class="output">
+                        <div class="output-head">
+                            <h3>Generated Cedar policies</h3>
+                            <button class="button small" @onclick="() => Copy(lower.CedarPolicyText)">Copy</button>
+                        </div>
+                        <pre class="code-block"><code>@lower.CedarPolicyText</code></pre>
+                    </div>
+                    <div class="output">
+                        <div class="output-head">
+                            <h3>Generated Cedar schema</h3>
+                            <button class="button small" @onclick="() => Copy(lower.CedarSchemaJson)">Copy</button>
+                        </div>
+                        <pre class="code-block"><code>@lower.CedarSchemaJson</code></pre>
+                    </div>
+                    @foreach (var diagnostic in lower.Diagnostics)
+                    {
+                        <p class="diag">@diagnostic</p>
+                    }
+                </div>
+            }
+            @if (parseRun is null && validateRun is null && lowerRun is null)
+            {
+                <p class="muted">No operation has run yet. Parse, validate or lower to see the result.</p>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "example")] public string? ExampleId { get; set; }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private PlaygroundExample? currentExample;
+    private string selectedExampleId = "lowering";
+    private bool busy;
+
+    private string source = PlaygroundExample.ById("lowering").DogwoodSource;
+    private string dogwoodSchema = PlaygroundExample.ById("lowering").DogwoodSchema;
+
+    private PlaygroundEngine.DogwoodParse? parseRun;
+    private PlaygroundEngine.DogwoodValidate? validateRun;
+    private PlaygroundEngine.DogwoodLower? lowerRun;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Engine.InitializeAsync();
+        if (!string.IsNullOrEmpty(ExampleId) && PlaygroundExample.All.Any(e => e.Id == ExampleId))
+        {
+            selectedExampleId = ExampleId;
+            LoadExample();
+        }
+    }
+
+    private void LoadExample()
+    {
+        var example = PlaygroundExample.All.FirstOrDefault(e => e.Id == selectedExampleId);
+        if (example is null) return;
+        currentExample = example;
+        source = example.DogwoodSource;
+        dogwoodSchema = example.DogwoodSchema;
+        parseRun = null;
+        validateRun = null;
+        lowerRun = null;
+    }
+
+    private async Task RunParse()
+    {
+        busy = true;
+        validateRun = null;
+        lowerRun = null;
+        StateHasChanged();
+        await Task.Yield();
+        parseRun = Engine.ParseDogwood(source);
+        busy = false;
+    }
+
+    private async Task RunValidate()
+    {
+        busy = true;
+        parseRun = null;
+        lowerRun = null;
+        StateHasChanged();
+        await Task.Yield();
+        validateRun = Engine.ValidateDogwood(source, dogwoodSchema);
+        busy = false;
+    }
+
+    private async Task RunLower()
+    {
+        busy = true;
+        parseRun = null;
+        validateRun = null;
+        StateHasChanged();
+        await Task.Yield();
+        lowerRun = Engine.LowerDogwood(source, dogwoodSchema);
+        busy = false;
+    }
+
+    private async Task Copy(string text)
+    {
+        if (!string.IsNullOrEmpty(text))
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        }
+    }
+
+    private static string StatusClass(string status) => status switch
+    {
+        "parsed" or "lowered" => "ok",
+        "failed" => "error",
+        "error" => "error",
+        "rejected" => "warn",
+        _ => "muted"
+    };
+}

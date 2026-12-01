@@ -1,0 +1,9 @@
+url: http://127.0.0.1:5298/compare?example=agreement
+button: Evaluate both
+
+AGREE
+145 ms
+Dogwood lowered to Cedar, evaluated through the adapter	Allow
+Dogwood lowered to Cedar, evaluated directly in Cedar	Allow
+
+Both paths produced the same authorization outcome for this example. This demonstrates agreement for this specific example only.

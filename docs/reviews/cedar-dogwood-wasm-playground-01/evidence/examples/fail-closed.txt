@@ -1,0 +1,9 @@
+url: http://127.0.0.1:5298/compare?example=fail-closed
+button: Evaluate both
+
+DISAGREE
+142 ms
+Dogwood lowered to Cedar, evaluated through the adapter	operation failed at SchemaOrRequestValidation (fail-closed)
+Dogwood lowered to Cedar, evaluated directly in Cedar	Allow
+
+The two paths did not produce the same outcome. The difference is reported rather than hidden; it is a property of this example, not a general statement about the two languages.

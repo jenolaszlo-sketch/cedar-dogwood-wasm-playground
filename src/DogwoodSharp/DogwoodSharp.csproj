@@ -14,5 +14,9 @@
     <InternalsVisibleTo Include="Feas02App" />
     <InternalsVisibleTo Include="Feas02Scenario" />
     <InternalsVisibleTo Include="Feas02Native" />
+    <!-- PLAYGROUND-01: the playground host needs the browser-integrity prefetch seam
+         (BrowserAssetIntegrity.SyncAssetFetcher) before any bridge call. Friend-assembly
+         access only; no public API change to this experimental copy. -->
+    <InternalsVisibleTo Include="CedarDogwoodPlayground" />
   </ItemGroup>
 </Project>

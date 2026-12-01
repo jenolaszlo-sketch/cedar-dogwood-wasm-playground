@@ -1,0 +1,15 @@
+url: http://127.0.0.1:5298/dogwood?example=lowering
+button: Lower to Cedar
+
+LOWERED
+2 rules · 71 ms
+
+Rules: #0 -> policy_0 #1 -> policy_1
+
+Generated Cedar policies
+Copy
+permit(principal, action == App::Action::"read", resource) when { !((context.count) <= 3) };
+permit(principal, action == App::Action::"read", resource) when { true };
+Generated Cedar schema
+Copy
+{"App":{"entityTypes":{"Doc":{"shape":{"type":"Record","attributes":{"secret":{"type":"EntityOrCommon","name":"Bool"}}}},"User":{}},"actions":{"read":{"appliesTo":{"resourceTypes":["Doc"],"principalTypes":["User"],"context":{"type":"Record","attributes":{"count":{"type":"EntityOrCommon","name":"Long"}}}}},"write":{"appliesTo":{"resourceTypes":["Doc"],"principalTypes":["User"],"context":{"type":"Record","attributes":{"count":{"type":"EntityOrCommon","name":"Long"}}}}}}}}

@@ -1,0 +1,104 @@
+@page "/"
+@inject PlaygroundEngine Engine
+@inject NavigationManager Nav
+
+<PageTitle>Overview</PageTitle>
+
+<section class="hero">
+    <h1>Cedar & Dogwood authorization, in your browser</h1>
+    <p class="lede">
+        Write Cedar policies or Dogwood policy source, evaluate authorization requests and inspect
+        the generated Cedar &mdash; entirely client-side. Both the CedarSharp and DogwoodSharp native
+        engines are compiled to WebAssembly and linked into this application; no request ever leaves
+        your browser.
+    </p>
+    <div class="hero-actions">
+        <a class="button primary" href="./cedar">Open the Cedar playground</a>
+        <a class="button" href="./dogwood">Open the Dogwood playground</a>
+        <a class="button" href="./compare">Compare Dogwood and Cedar</a>
+    </div>
+</section>
+
+@if (Engine.IsReady)
+{
+    <section class="panel">
+        <h2>Loaded engines</h2>
+        @if (Engine.Identities is { } id)
+        {
+            <dl class="identities">
+                <dt>Cedar engine</dt>
+                <dd>ABI @id.CedarAbi &middot; SDK @id.CedarSdk &middot; language @id.CedarLanguage &middot; bridge @id.CedarBridge &middot; Rust @id.CedarRust</dd>
+                <dt>Dogwood engine</dt>
+                <dd>ABI @id.DogwoodAbi &middot; bridge @id.DogwoodBridge &middot; Dogwood @id.DogwoodVersion@@@id.DogwoodRevision.Substring(0, Math.Min(8, id.DogwoodRevision.Length)) &middot; Cedar @id.DogwoodCedar &middot; Rust @id.DogwoodRust</dd>
+                <dt>Browser target</dt>
+                <dd>@id.CedarTarget (both engines report the same wasm target)</dd>
+            </dl>
+        }
+        <p class="muted">
+            Both engines verify the shipped browser integrity manifest (and the served
+            <code>dotnet.native.wasm</code> asset) before the first native call.
+        </p>
+    </section>
+}
+else
+{
+    <section class="panel">
+        <h2>Loading engines</h2>
+        @if (Engine.InitializationError is null)
+        {
+            <p class="muted"><span class="spinner" aria-hidden="true"></span> Initializing the WebAssembly engines&hellip;</p>
+        }
+        else
+        {
+            <div class="result error">
+                <strong>Initialization failed.</strong>
+                <p>The native engines could not be started: @Engine.InitializationError</p>
+            </div>
+        }
+    </section>
+}
+
+<section class="panel">
+    <h2>Start with a working example</h2>
+    <div class="example-grid">
+        @foreach (var example in PlaygroundExample.All)
+        {
+            <a class="example-card" href="@Href(example)">
+                <span class="example-mode">@ModeLabel(example.Mode)</span>
+                <strong>@example.Title</strong>
+                <span class="muted">@example.ExpectedOutcome</span>
+            </a>
+        }
+    </div>
+</section>
+
+<section class="panel">
+    <h2>What this is</h2>
+    <ul>
+        <li>A standalone Blazor WebAssembly application on .NET 10 with no backend, database, account or API key.</li>
+        <li>Both Rust bridges are compiled for <code>wasm32-unknown-emscripten</code> and statically linked into the browser runtime.</li>
+        <li>Cedar mode exposes policy validation, schema validation, authorization evaluation and diagnostics.</li>
+        <li>Dogwood mode exposes parsing, validation, lowering to Cedar and the schema-carrying adapter.</li>
+        <li>An <em>experimental technical demonstration</em> &mdash; not a security product, not a service, and not affiliated with the upstream projects.</li>
+    </ul>
+</section>
+
+@code {
+    protected override async Task OnInitializedAsync() => await Engine.InitializeAsync();
+
+    private static string Href(PlaygroundExample example) => example.Mode switch
+    {
+        PlaygroundMode.Cedar => $"./cedar?example={example.Id}",
+        PlaygroundMode.Dogwood => $"./dogwood?example={example.Id}",
+        PlaygroundMode.Compare => $"./compare?example={example.Id}",
+        _ => "./"
+    };
+
+    private static string ModeLabel(PlaygroundMode mode) => mode switch
+    {
+        PlaygroundMode.Cedar => "Cedar",
+        PlaygroundMode.Dogwood => "Dogwood",
+        PlaygroundMode.Compare => "Compare",
+        _ => string.Empty
+    };
+}

@@ -1,0 +1,263 @@
+@page "/cedar"
+@inject PlaygroundEngine Engine
+@inject NavigationManager Nav
+
+<PageTitle>Cedar mode</PageTitle>
+
+<h1>Cedar mode</h1>
+<p class="lede">
+    Validate policies and schemas, then evaluate an authorization request. Results distinguish a
+    clean allow, an allow that contains policy errors, an explicit deny and a failed operation.
+</p>
+
+<fieldset class="panel">
+    <legend>Example</legend>
+    <div class="row">
+        <label for="example">Load a prepared scenario</label>
+        <select id="example" @bind="selectedExampleId">
+            @foreach (var example in PlaygroundExample.All.Where(e => e.Mode == PlaygroundMode.Cedar))
+            {
+                <option value="@example.Id">@example.Title</option>
+            }
+        </select>
+        <button class="button primary" @onclick="LoadExample">Load example</button>
+        <button class="button" @onclick="ResetFields">Reset fields</button>
+    </div>
+    @if (currentExample is { } ex)
+    {
+        <p class="muted">@ex.Explanation</p>
+        <p class="expected">Expected: @ex.ExpectedOutcome</p>
+    }
+</fieldset>
+
+@if (!Engine.IsReady && Engine.InitializationError is null)
+{
+    <div class="panel"><p class="muted"><span class="spinner" aria-hidden="true"></span> Initializing the WebAssembly engines&hellip;</p></div>
+}
+else if (Engine.InitializationError is not null)
+{
+    <div class="result error"><strong>Initialization failed.</strong><p>@Engine.InitializationError</p></div>
+}
+else
+{
+    <div class="split">
+        <section class="panel">
+            <h2>Inputs</h2>
+
+            <label for="policies">Policies (Cedar)</label>
+            <textarea id="policies" class="code" rows="9" spellcheck="false" @bind="policies"></textarea>
+
+            <label for="schema">Schema (optional, Cedar schema syntax)</label>
+            <textarea id="schema" class="code" rows="6" spellcheck="false" @bind="schema"></textarea>
+
+            <label for="entities">Entities (JSON array, optional)</label>
+            <textarea id="entities" class="code" rows="7" spellcheck="false" @bind="entities"></textarea>
+
+            <div class="grid2">
+                <div>
+                    <label for="principal">Principal</label>
+                    <div class="uid-row">
+                        <input id="principal" @bind="principalType" placeholder="Type" aria-label="Principal type" />
+                        <span class="uid-sep">::</span>
+                        <input @bind="principalId" placeholder="Id" aria-label="Principal id" />
+                    </div>
+                </div>
+                <div>
+                    <label for="action">Action</label>
+                    <div class="uid-row">
+                        <input id="action" @bind="actionType" placeholder="Type" aria-label="Action type" />
+                        <span class="uid-sep">::</span>
+                        <input @bind="actionId" placeholder="Id" aria-label="Action id" />
+                    </div>
+                </div>
+                <div>
+                    <label for="resource">Resource</label>
+                    <div class="uid-row">
+                        <input id="resource" @bind="resourceType" placeholder="Type" aria-label="Resource type" />
+                        <span class="uid-sep">::</span>
+                        <input @bind="resourceId" placeholder="Id" aria-label="Resource id" />
+                    </div>
+                </div>
+                <div>
+                    <label for="context">Context (JSON record)</label>
+                    <textarea id="context" class="code" rows="4" spellcheck="false" @bind="context"></textarea>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button class="button primary" disabled="@busy" @onclick="RunAuthorize">Authorize</button>
+                <button class="button" disabled="@busy" @onclick="RunValidate">Validate policies</button>
+                <button class="button" disabled="@busy" @onclick="RunCheck">Check policies</button>
+            </div>
+            @if (busy)
+            {
+                <p class="muted"><span class="spinner" aria-hidden="true"></span> Evaluating&hellip;</p>
+            }
+        </section>
+
+        <section class="panel">
+            <h2>Result</h2>
+            @if (authorizeRun is { } run)
+            {
+                <div class="result @StatusClass(run.Status)">
+                    <div class="result-head">
+                        <span class="badge @StatusClass(run.Status)">@StatusLabel(run.Status)</span>
+                        <span class="muted">decision: @run.Decision &middot; @run.ElapsedMs ms</span>
+                    </div>
+                    @if (run.Determining.Count > 0)
+                    {
+                        <p>Determining policies: <code>@string.Join(", ", run.Determining)</code></p>
+                    }
+                    @if (run.AllowWithErrors)
+                    {
+                        <p class="warn">
+                            This is an <strong>allow with evaluation errors</strong>: the decision is Allow, but at least one
+                            policy reported an error while evaluating. It is not a clean allow.
+                        </p>
+                    }
+                    @if (run.CleanAllow)
+                    {
+                        <p class="ok">Clean allow: the request is allowed and no policy reported errors.</p>
+                    }
+                    @foreach (var diagnostic in run.Diagnostics)
+                    {
+                        <p class="diag">@diagnostic</p>
+                    }
+                </div>
+            }
+            @if (checkRun is { } check)
+            {
+                <div class="result @StatusClass(check.Status)">
+                    <div class="result-head">
+                        <span class="badge @StatusClass(check.Status)">@StatusLabel(check.Status)</span>
+                        <span class="muted">@check.ElapsedMs ms</span>
+                    </div>
+                    <p>@(check.IsValid ? "No validation errors." : $"{check.Diagnostics.Count} diagnostic(s).")</p>
+                    @foreach (var diagnostic in check.Diagnostics)
+                    {
+                        <p class="diag">@diagnostic</p>
+                    }
+                </div>
+            }
+            @if (authorizeRun is null && checkRun is null)
+            {
+                <p class="muted">No operation has run yet. Authorize, validate or check to see the result.</p>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "example")] public string? ExampleId { get; set; }
+
+    private PlaygroundExample? currentExample;
+    private string selectedExampleId = "ownership";
+    private bool busy;
+
+    private string policies = PlaygroundExample.All[0].Policies;
+    private string schema = PlaygroundExample.All[0].Schema;
+    private string entities = PlaygroundExample.All[0].Entities;
+    private string principalType = PlaygroundExample.All[0].PrincipalType;
+    private string principalId = PlaygroundExample.All[0].PrincipalId;
+    private string actionType = PlaygroundExample.All[0].ActionType;
+    private string actionId = PlaygroundExample.All[0].ActionId;
+    private string resourceType = PlaygroundExample.All[0].ResourceType;
+    private string resourceId = PlaygroundExample.All[0].ResourceId;
+    private string context = PlaygroundExample.All[0].Context;
+
+    private PlaygroundEngine.CedarRun? authorizeRun;
+    private PlaygroundEngine.CedarCheck? checkRun;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Engine.InitializeAsync();
+        if (!string.IsNullOrEmpty(ExampleId) && PlaygroundExample.All.Any(e => e.Id == ExampleId))
+        {
+            selectedExampleId = ExampleId;
+            LoadExample();
+        }
+    }
+
+    private void LoadExample()
+    {
+        var example = PlaygroundExample.All.FirstOrDefault(e => e.Id == selectedExampleId);
+        if (example is null) return;
+        currentExample = example;
+        policies = example.Policies;
+        schema = example.Schema;
+        entities = example.Entities;
+        principalType = example.PrincipalType;
+        principalId = example.PrincipalId;
+        actionType = example.ActionType;
+        actionId = example.ActionId;
+        resourceType = example.ResourceType;
+        resourceId = example.ResourceId;
+        context = example.Context;
+        authorizeRun = null;
+        checkRun = null;
+    }
+
+    private void ResetFields()
+    {
+        policies = string.Empty;
+        schema = string.Empty;
+        entities = string.Empty;
+        context = "{}";
+        authorizeRun = null;
+        checkRun = null;
+    }
+
+    private async Task RunAuthorize()
+    {
+        busy = true;
+        checkRun = null;
+        StateHasChanged();
+        await Task.Yield();
+        authorizeRun = Engine.AuthorizeCedar(policies, schema, entities, principalType, principalId,
+            actionType, actionId, resourceType, resourceId, context);
+        busy = false;
+    }
+
+    private async Task RunValidate()
+    {
+        busy = true;
+        authorizeRun = null;
+        StateHasChanged();
+        await Task.Yield();
+        checkRun = Engine.ValidateCedarPolicies(policies, schema);
+        busy = false;
+    }
+
+    private async Task RunCheck()
+    {
+        busy = true;
+        authorizeRun = null;
+        StateHasChanged();
+        await Task.Yield();
+        checkRun = Engine.CheckCedarPolicies(policies);
+        busy = false;
+    }
+
+    private static string StatusClass(string status) => status switch
+    {
+        "allow" => "ok",
+        "allow-with-errors" => "warn",
+        "deny" => "deny",
+        "error" or "exception" => "error",
+        "rejected" => "warn",
+        _ => "muted"
+    };
+
+    private static string StatusLabel(string status) => status switch
+    {
+        "allow" => "ALLOW",
+        "allow-with-errors" => "ALLOW (WITH ERRORS)",
+        "deny" => "DENY",
+        "error" => "OPERATION FAILED",
+        "rejected" => "REJECTED BEFORE EVALUATION",
+        "valid" => "VALID",
+        "invalid" => "INVALID",
+        "checked" => "CHECKED",
+        _ => status.ToUpperInvariant()
+    };
+}

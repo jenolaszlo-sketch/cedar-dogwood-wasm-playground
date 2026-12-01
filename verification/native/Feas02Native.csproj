@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- FEAS02 native (win-x64) comparison runner: executes the SAME shared scenario through the
-       SAME experimental managed library copies against the pinned staging native DLLs, so the
-       browser results can be diffed against the native implementations. -->
+  <!-- Native (win-x64) comparison runner: executes the SAME shared scenario through the SAME
+       experimental managed library copies, against the pinned staging native assets, so the
+       browser results can be diffed against the native implementations (the accepted 77-key
+       baseline). The pinned DogwoodSharp native asset directory is injected through the
+       DogwoodNativeAssetDir property (or the DOGWOOD_NATIVE_ASSET_DIR environment variable);
+       see docs/build.md. -->
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -12,16 +16,21 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\scenario\Feas02Scenario.csproj" />
+    <ProjectReference Include="..\..\src\Shared\Feas02Scenario.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- pinned DogwoodSharp win-x64 native asset + its manifest, placed where the production
-         ResolveNativePath expects them (AppContext.BaseDirectory/runtimes/win-x64/native) -->
-    <None Include="D:\projects\dogwood-sharp\artifacts\aot\win-x64\net10.0\runtimes\win-x64\native\dogwoodsharp_bridge.dll"
+  <ItemGroup Condition="'$(DogwoodNativeAssetDir)' != ''">
+    <None Include="$(DogwoodNativeAssetDir)\dogwoodsharp_bridge.dll"
           Link="runtimes\win-x64\native\dogwoodsharp_bridge.dll" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="D:\projects\dogwood-sharp\artifacts\aot\win-x64\net10.0\runtimes\win-x64\native\dogwoodsharp-native.json"
+    <None Include="$(DogwoodNativeAssetDir)\dogwoodsharp-native.json"
           Link="runtimes\win-x64\native\dogwoodsharp-native.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(CedarNativeAssetDir)' != ''">
+    <None Include="$(CedarNativeAssetDir)\cedarsharp_native.dll"
+          Link="cedarsharp-native\cedarsharp_native.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(CedarNativeAssetDir)\cedarsharp-native.json"
+          Link="cedarsharp-native\cedarsharp-native.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

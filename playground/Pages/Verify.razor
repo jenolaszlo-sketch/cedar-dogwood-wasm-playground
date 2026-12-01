@@ -1,0 +1,135 @@
+@page "/verify"
+@using System.Runtime.InteropServices
+@inject IJSRuntime JS
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>Verification run</PageTitle>
+
+<h1>Verification run</h1>
+<p class="lede">
+    The accepted combined-execution scenario: both engines are driven through the managed APIs in
+    one process, the results are printed as a flat key/value report, and the browser results can be
+    diffed against the native comparison baseline (the 77-key result). This page is the
+    verification surface; the playground itself is the Cedar, Dogwood and Compare pages.
+</p>
+
+<fieldset class="panel">
+    <legend>Run parameters</legend>
+    <div class="row">
+        <label for="guard">Input guard</label>
+        <select id="guard" @bind="guardMode">
+            <option value="on">on (recommended)</option>
+            <option value="off">off (diagnostic only)</option>
+        </select>
+        <label for="integrity">Integrity mode</label>
+        <select id="integrity" @bind="integrityMode">
+            <option value="full">full (hash the served wasm asset)</option>
+            <option value="identity">identity only</option>
+        </select>
+        <button class="button primary" @onclick="RunScenario">Run scenario</button>
+    </div>
+    <p class="small muted">
+        Deep raw calls (guard bypassed) can terminate a browser tab: the upstream engine recurses
+        without a depth limit and a wasm tab dies around ~500 nested parentheses. They are not run
+        from this page.
+    </p>
+</fieldset>
+
+@if (!string.IsNullOrEmpty(status))
+{
+    <div class="panel">
+        <h2>Status</h2>
+        <p class="muted">@status</p>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(report))
+{
+    <div class="panel">
+        <h2>Report</h2>
+        <pre class="code-block"><code>@report</code></pre>
+        <button class="button small" @onclick="CopyReport">Copy report</button>
+    </div>
+}
+
+@code {
+    [DllImport("libcedarsharp_native", EntryPoint = "cedarsharp_abi_version")] private static extern uint dbg_cedar_abi();
+    [DllImport("libdogwoodsharp_bridge", EntryPoint = "dogwoodsharp_abi_version")] private static extern uint dbg_dogwood_abi();
+
+    private string guardMode = "on";
+    private string integrityMode = "full";
+    private string status = string.Empty;
+    private string report = string.Empty;
+    private bool autoRan;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Auto-run on first load, exactly like the accepted feasibility scenario page, so an
+        // automated probe that navigates here captures the full result report.
+        if (!autoRan)
+        {
+            autoRan = true;
+            await RunScenario();
+        }
+    }
+
+    private static string DebugLoad()
+    {
+        var sb = new System.Text.StringBuilder();
+        try { sb.AppendLine($"DllImport libcedarsharp_native abi = {dbg_cedar_abi()}"); }
+        catch (Exception ex) { sb.AppendLine($"DllImport cedar EXCEPTION {ex.GetType().Name}: {ex.Message}"); }
+        try { sb.AppendLine($"DllImport libdogwoodsharp_bridge abi = {dbg_dogwood_abi()}"); }
+        catch (Exception ex) { sb.AppendLine($"DllImport dogwood EXCEPTION {ex.GetType().Name}: {ex.Message}"); }
+        return sb.ToString();
+    }
+
+    private async Task RunScenario()
+    {
+        status = "running";
+        report = string.Empty;
+        StateHasChanged();
+        await Task.Yield();
+
+        bool fullIntegrity = string.Equals(integrityMode, "full", StringComparison.OrdinalIgnoreCase);
+        CedarSharp.BrowserAssetIntegrity.VerifyEmbeddedAssetHash = fullIntegrity;
+        DogwoodSharp.BrowserAssetIntegrity.VerifyEmbeddedAssetHash = fullIntegrity;
+
+        Http.BaseAddress ??= new Uri(Nav.BaseUri);
+        var cache = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var manifestBytes = await Http.GetByteArrayAsync(CedarSharp.BrowserAssetIntegrity.ManifestName);
+        cache[CedarSharp.BrowserAssetIntegrity.ManifestName] = manifestBytes;
+        if (fullIntegrity)
+        {
+            var wasmPath = CedarSharp.BrowserAssetIntegrity.FindNativeWasmAsset(manifestBytes);
+            cache[wasmPath] = await Http.GetByteArrayAsync(wasmPath);
+        }
+        CedarSharp.BrowserAssetIntegrity.SyncAssetFetcher = path => cache[path];
+        DogwoodSharp.BrowserAssetIntegrity.SyncAssetFetcher = path => cache[path];
+
+        bool useGuard = !string.Equals(guardMode, "off", StringComparison.OrdinalIgnoreCase);
+
+        Func<long?> heap = () =>
+            ((IJSInProcessRuntime)JS).Invoke<long?>("eval", "performance.memory ? performance.memory.usedJSHeapSize : null");
+        Func<double> now = () =>
+            ((IJSInProcessRuntime)JS).Invoke<double>("eval", "performance.now()");
+
+        var pageInitStart = now();
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("[host prefetch] integrity=" + (fullIntegrity ? "full" : "identity"));
+        sb.AppendLine("=== LOAD DEBUG ===");
+        sb.AppendLine(DebugLoad());
+        var rep = Feas02.Scenario.Run(useGuard, 0, heap);
+        rep.Add("env.pageInitMs", Math.Round(now() - pageInitStart, 1));
+        report = sb + rep.Text;
+        status = $"completed in {rep.Results["env.totalMs"]} ms";
+    }
+
+    private async Task CopyReport()
+    {
+        if (!string.IsNullOrEmpty(report))
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", report);
+        }
+    }
+}

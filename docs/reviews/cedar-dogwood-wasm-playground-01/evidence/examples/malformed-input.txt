@@ -1,0 +1,7 @@
+url: http://127.0.0.1:5298/cedar?example=malformed-input
+button: Authorize
+
+REJECTED BEFORE EVALUATION
+decision: none · 1 ms
+
+context was rejected before any native call: rejected by the managed JSON depth/shape check before any native call: ExpectedStartOfPropertyNotFound, b LineNumber: 0 | BytePositionInLine: 1.
