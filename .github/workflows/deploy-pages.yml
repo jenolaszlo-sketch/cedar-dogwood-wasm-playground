@@ -1,0 +1,91 @@
+name: Deploy playground
+
+# Builds the playground exactly as documented in docs/build.md and publishes the
+# static output to GitHub Pages. No paid infrastructure, no backend, no secrets:
+# the Rust bridges are built from the committed pinned sources and linked into
+# the Blazor WebAssembly output.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: token
+
+concurrency:
+  group: cedar-dogwood-playground-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install the pinned Rust toolchains
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal --no-self-update
+          rustup toolchain install 1.99.1 --profile minimal --no-self-update
+          rustup +1.94.0 target add wasm32-unknown-emscripten
+          rustup +1.99.1 target add wasm32-unknown-emscripten
+          rustup toolchain list
+
+      - name: Build the cedar native bridge (Rust 1.94.0, --locked)
+        shell: pwsh
+        run: |
+          $env:CARGO_TARGET_DIR = "${{ github.workspace }}\rust-target"
+          cargo +1.94.0 build --release --target wasm32-unknown-emscripten --locked
+        working-directory: research-baseline/native/cedar-native
+
+      - name: Build the dogwood native bridge (Rust 1.99.1, --locked)
+        shell: pwsh
+        run: |
+          $env:CARGO_TARGET_DIR = "${{ github.workspace }}\rust-target"
+          cargo +1.99.1 build --release --target wasm32-unknown-emscripten --locked
+        working-directory: research-baseline/native/dogwood-native
+
+      # WasmRunWasmOpt=false skips the post-link wasm-opt pass whose bundled
+      # binaryen rejects a flag its own emscripten passes (--enable-bulk-memory-opt).
+      # Verified locally: the resulting runtime module is byte-identical to the
+      # optimized output and the accepted 77-key browser/native comparison still
+      # passes. See docs/build.md.
+      - name: Publish the playground
+        shell: pwsh
+        run: |
+          dotnet publish playground\CedarDogwoodPlayground.csproj -c Release `
+            -p:WasmRunWasmOpt=false `
+            -p:CedarNativeStaticLib="${{ github.workspace }}\rust-target\wasm32-unknown-emscripten\release\libcedarsharp_native.a" `
+            -p:DogwoodNativeStaticLib="${{ github.workspace }}\rust-target\wasm32-unknown-emscripten\release\libdogwoodsharp_bridge.a" `
+            -o "${{ github.workspace }}\publish"
+
+      - name: Write the browser integrity manifest
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File research-baseline\tools\Write-IntegrityManifest.ps1 `
+            -Wwwroot "${{ github.workspace }}\publish\wwwroot" `
+            -CedarStaticlib "${{ github.workspace }}\rust-target\wasm32-unknown-emscripten\release\libcedarsharp_native.a" `
+            -DogwoodStaticlib "${{ github.workspace }}\rust-target\wasm32-unknown-emscripten\release\libdogwoodsharp_bridge.a"
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

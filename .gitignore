@@ -5,6 +5,8 @@ obj/
 [Rr]elease/
 publish/
 out/
+target/
+rust-target/
 
 # Local build configuration (machine-specific tool paths; see docs/build.md)
 local.build.props
