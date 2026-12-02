@@ -30,6 +30,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # The Blazor WebAssembly SDK requires the wasm-tools workload; hosted runners
+      # do not preinstall it. Restore it from the project so the publish resolves the
+      # same wasm SDK packs used by the reference build.
+      - name: Install the .NET wasm-tools workload
+        shell: pwsh
+        run: dotnet workload restore playground\CedarDogwoodPlayground.csproj
+
       - name: Install the pinned Rust toolchains
         shell: pwsh
         run: |
