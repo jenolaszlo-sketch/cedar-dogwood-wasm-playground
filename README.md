@@ -1,5 +1,11 @@
 # Cedar / Dogwood Authorization Playground
 
+> **Historical implementation — archived.** The canonical, deployed playground is
+> **PolicySharp Playground**: <https://jenolaszlo-sketch.github.io/policy-playground/>
+> (source: <https://github.com/jenolaszlo-sketch/policy-playground>). This repository
+> is preserved for provenance. Its direct Cedar-vs-adapter comparison mode was
+> reconciled into the canonical implementation.
+
 A standalone, browser-based authorization playground: write Cedar policies or
 schema-carrying Dogwood policy source, evaluate authorization requests, and
 inspect the Cedar that Dogwood lowers to — entirely client-side.
